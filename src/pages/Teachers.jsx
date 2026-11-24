@@ -32,9 +32,10 @@ const TeacherCard = React.memo(({ teacher, onDelete, onUpdate, schoolId, dbClass
 
     const cardRef = useRef(null);
 
-    const purpleHeader = '#5b21b6'; // Darker purple
-    const purpleBody = '#ede9fe';   // Light purple
-    const purpleAccent = '#8b5cf6'; // Main purple
+    const isGatekeeper = teacher?.appRole === 'gatekeeper';
+    const purpleHeader = isGatekeeper ? '#047857' : '#5b21b6'; // Emerald for Gatekeeper, Purple for Teacher
+    const purpleBody = isGatekeeper ? '#ecfdf5' : '#ede9fe';   // Soft mint for Gatekeeper, Light purple for Teacher
+    const purpleAccent = isGatekeeper ? '#10b981' : '#8b5cf6'; // Emerald accent for Gatekeeper, Purple for Teacher
     const subjectOptions = [
         'English', 'Urdu', 'Mathematics', 'Islamiyat', 'QURAN',
         'Social Study', 'Art', 'Science', 'Biology', 'Chemistry', 'Physic'
@@ -156,6 +157,20 @@ const TeacherCard = React.memo(({ teacher, onDelete, onUpdate, schoolId, dbClass
                                 </div>
                             </div>
 
+                            {isGatekeeper ? (
+                                <div style={{
+                                    padding: '0.75rem 0.9rem',
+                                    borderRadius: '10px',
+                                    background: '#ffffff',
+                                    border: '1px dashed #6ee7b7',
+                                    color: '#065f46',
+                                    fontSize: '0.8rem',
+                                    fontWeight: '600'
+                                }}>
+                                    Teacher-only fields (Subjects, Classes, Salary) are locked for Gatekeeper. Click Next to update Login Email & Password.
+                                </div>
+                            ) : (
+                                <>
                             <div>
                                 <label style={{ fontSize: '0.7rem', fontWeight: '800', color: purpleHeader, display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Subjects</label>
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', background: 'white', padding: '0.75rem', borderRadius: '12px', border: '1px solid #ddd6fe' }}>
@@ -243,6 +258,8 @@ const TeacherCard = React.memo(({ teacher, onDelete, onUpdate, schoolId, dbClass
                                     />
                                 </div>
                             </div>
+                                </>
+                            )}
                         </>
                     )}
 
@@ -359,17 +376,29 @@ const TeacherCard = React.memo(({ teacher, onDelete, onUpdate, schoolId, dbClass
             style={{
                 padding: '0',
                 overflow: 'hidden',
-                border: isHighlighted ? `2px solid ${purpleAccent}` : '1px solid #d8b4fe',
+                border: isHighlighted
+                    ? `2px solid ${purpleAccent}`
+                    : (isGatekeeper ? '1px solid #6ee7b7' : '1px solid #d8b4fe'),
                 position: 'relative',
                 background: purpleBody,
-                boxShadow: isHighlighted ? `0 0 0 4px rgba(139, 92, 246, 0.2)` : '0 4px 6px -1px rgba(139, 92, 246, 0.1), 0 2px 4px -1px rgba(139, 92, 246, 0.06)',
+                boxShadow: isHighlighted
+                    ? `0 0 0 4px ${isGatekeeper ? 'rgba(16, 185, 129, 0.22)' : 'rgba(139, 92, 246, 0.2)'}`
+                    : (isGatekeeper
+                        ? '0 4px 10px -1px rgba(5, 150, 105, 0.14), 0 2px 4px -1px rgba(5, 150, 105, 0.08)'
+                        : '0 4px 6px -1px rgba(139, 92, 246, 0.1), 0 2px 4px -1px rgba(139, 92, 246, 0.06)'),
                 borderRadius: '16px',
                 transition: 'all 0.3s ease',
                 transform: isHighlighted ? 'scale(1.02)' : 'scale(1)',
                 zIndex: isHighlighted ? 10 : 1
             }}>
-            {/* Header: Darker Purple */}
-            <div style={{ padding: '1.5rem', background: purpleHeader, color: 'white' }}>
+            {/* Header: Emerald for Gatekeeper, Purple for Teacher */}
+            <div style={{
+                padding: '1.5rem',
+                background: isGatekeeper
+                    ? 'linear-gradient(135deg, #065f46 0%, #047857 100%)'
+                    : purpleHeader,
+                color: 'white'
+            }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                         <div style={{
@@ -378,18 +407,20 @@ const TeacherCard = React.memo(({ teacher, onDelete, onUpdate, schoolId, dbClass
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             color: purpleHeader, fontWeight: '700', fontSize: '1.2rem'
                         }}>
-                            {teacher?.name ? teacher.name.charAt(0).toUpperCase() : 'T'}
+                            {isGatekeeper
+                                ? <ShieldCheck size={24} color="#047857" />
+                                : (teacher?.name ? teacher.name.charAt(0).toUpperCase() : 'T')}
                         </div>
                         <div>
                             <h3 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'white', marginBottom: '0.2rem' }}>
-                                {teacher?.name || 'Teacher'}
+                                {teacher?.name || (isGatekeeper ? 'Gatekeeper' : 'Teacher')}
                             </h3>
                             <span style={{
-                                fontSize: '0.8rem', color: 'white',
-                                background: 'rgba(255, 255, 255, 0.2)', padding: '0.2rem 0.6rem',
-                                borderRadius: '12px', fontWeight: '600'
+                                fontSize: '0.76rem', color: 'white',
+                                background: 'rgba(255, 255, 255, 0.2)', padding: '0.2rem 0.65rem',
+                                borderRadius: '12px', fontWeight: '700', letterSpacing: isGatekeeper ? '0.03em' : 'normal'
                             }}>
-                                {teacher.subject || 'Teacher'}
+                                {isGatekeeper ? 'GATEKEEPER • QR SCANNER' : (teacher.subject || 'Teacher')}
                             </span>
                         </div>
                     </div>
@@ -419,59 +450,121 @@ const TeacherCard = React.memo(({ teacher, onDelete, onUpdate, schoolId, dbClass
                 </div>
             </div>
 
-            {/* Body: Light Purple */}
+            {/* Body: Soft Mint for Gatekeeper, Light Purple for Teacher */}
             <div style={{ padding: '1.5rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#5b21b6', fontSize: '0.9rem' }}>
-                        <BookOpen size={16} color="#7c3aed" />
-                        <span>Subjects: <strong style={{ color: '#4c1d95' }}>
-                            {teacher.displaySubjects 
-                                ? (Array.isArray(teacher.displaySubjects) ? teacher.displaySubjects.join(', ') : teacher.displaySubjects)
-                                : (Array.isArray(teacher.subjects) ? teacher.subjects.join(', ') : teacher.subjects || teacher.subject || 'None')}
-                        </strong></span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#5b21b6', fontSize: '0.9rem' }}>
-                        <Phone size={16} color="#7c3aed" />
-                        <span>{teacher.phone || 'N/A'}</span>
-                    </div>
-                    {teacher.email && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#5b21b6', fontSize: '0.9rem' }}>
-                            <Mail size={16} color="#7c3aed" />
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{teacher.email}</span>
+                {isGatekeeper ? (
+                    <>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#065f46', fontSize: '0.9rem' }}>
+                                <Phone size={16} color="#059669" />
+                                <span style={{ fontWeight: '600' }}>{teacher.phone || 'N/A'}</span>
+                            </div>
+                            {(teacher.email || teacher.username) && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#065f46', fontSize: '0.9rem' }}>
+                                    <Mail size={16} color="#059669" />
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                        {teacher.email || teacher.username}
+                                    </span>
+                                </div>
+                            )}
+                            <div style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.45rem',
+                                padding: '0.45rem 0.75rem',
+                                borderRadius: '10px',
+                                background: '#ffffff',
+                                border: '1px solid #a7f3d0',
+                                color: '#047857',
+                                fontSize: '0.78rem',
+                                fontWeight: '700',
+                                marginTop: '0.2rem'
+                            }}>
+                                <ShieldCheck size={15} color="#059669" />
+                                <span>Restricted: Gate QR Scanner Only</span>
+                            </div>
                         </div>
-                    )}
-                    {teacher.salary && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#5b21b6', fontSize: '0.9rem' }}>
-                            <span style={{ fontWeight: '800', color: '#7c3aed', width: '16px', textAlign: 'center' }}>Rs</span>
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: '600' }}>{Number(teacher.salary).toLocaleString()} / month</span>
-                        </div>
-                    )}
-                </div>
 
-                <div style={{
-                    marginTop: '1.5rem',
-                    paddingTop: '1rem',
-                    borderTop: '1px solid rgba(139, 92, 246, 0.1)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center'
-                }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '80%' }}>
-                        <span style={{ fontSize: '0.75rem', color: '#7c3aed', marginBottom: '0.2rem' }}>Assigned Classes</span>
-                        <span style={{ fontSize: '0.9rem', fontWeight: '600', color: '#4c1d95', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {Array.isArray(teacher.assignedClasses)
-                                ? teacher.assignedClasses.join(', ')
-                                : teacher.assignedClasses || teacher.assignedClass || 'None'}
-                        </span>
-                    </div>
-                    <div style={{
-                        width: '32px', height: '32px', borderRadius: '8px',
-                        background: 'white', border: '1px solid #ddd6fe',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center'
-                    }}>
-                        <Star size={16} color="#f59e0b" fill="#f59e0b" />
-                    </div>
-                </div>
+                        <div style={{
+                            marginTop: '1.35rem',
+                            paddingTop: '1rem',
+                            borderTop: '1px solid rgba(5, 150, 105, 0.16)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center'
+                        }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '80%' }}>
+                                <span style={{ fontSize: '0.73rem', color: '#059669', marginBottom: '0.15rem', fontWeight: '600' }}>
+                                    Scanner Support
+                                </span>
+                                <span style={{ fontSize: '0.86rem', fontWeight: '700', color: '#064e3b' }}>
+                                    Mobile Camera + USB / BT Gun
+                                </span>
+                            </div>
+                            <div style={{
+                                width: '34px', height: '34px', borderRadius: '9px',
+                                background: 'white', border: '1px solid #a7f3d0',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center'
+                            }}>
+                                <QrCode size={18} color="#047857" />
+                            </div>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#5b21b6', fontSize: '0.9rem' }}>
+                                <BookOpen size={16} color="#7c3aed" />
+                                <span>Subjects: <strong style={{ color: '#4c1d95' }}>
+                                    {teacher.displaySubjects 
+                                        ? (Array.isArray(teacher.displaySubjects) ? teacher.displaySubjects.join(', ') : teacher.displaySubjects)
+                                        : (Array.isArray(teacher.subjects) ? teacher.subjects.join(', ') : teacher.subjects || teacher.subject || 'None')}
+                                </strong></span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#5b21b6', fontSize: '0.9rem' }}>
+                                <Phone size={16} color="#7c3aed" />
+                                <span>{teacher.phone || 'N/A'}</span>
+                            </div>
+                            {teacher.email && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#5b21b6', fontSize: '0.9rem' }}>
+                                    <Mail size={16} color="#7c3aed" />
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{teacher.email}</span>
+                                </div>
+                            )}
+                            {teacher.salary && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#5b21b6', fontSize: '0.9rem' }}>
+                                    <span style={{ fontWeight: '800', color: '#7c3aed', width: '16px', textAlign: 'center' }}>Rs</span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: '600' }}>{Number(teacher.salary).toLocaleString()} / month</span>
+                                </div>
+                            )}
+                        </div>
+
+                        <div style={{
+                            marginTop: '1.5rem',
+                            paddingTop: '1rem',
+                            borderTop: '1px solid rgba(139, 92, 246, 0.1)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center'
+                        }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '80%' }}>
+                                <span style={{ fontSize: '0.75rem', color: '#7c3aed', marginBottom: '0.2rem' }}>Assigned Classes</span>
+                                <span style={{ fontSize: '0.9rem', fontWeight: '600', color: '#4c1d95', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {Array.isArray(teacher.assignedClasses)
+                                        ? teacher.assignedClasses.join(', ')
+                                        : teacher.assignedClasses || teacher.assignedClass || 'None'}
+                                </span>
+                            </div>
+                            <div style={{
+                                width: '32px', height: '32px', borderRadius: '8px',
+                                background: 'white', border: '1px solid #ddd6fe',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center'
+                            }}>
+                                <Star size={16} color="#f59e0b" fill="#f59e0b" />
+                            </div>
+                        </div>
+                    </>
+                )}
             </div>
         </div>
     );
@@ -479,6 +572,7 @@ const TeacherCard = React.memo(({ teacher, onDelete, onUpdate, schoolId, dbClass
 
 // Internal Component for Teacher Table Row (Table View)
 const TeacherTableRow = ({ teacher, onDelete, onUpdate, schoolId, dbClasses, todayStr, onSelectAttendance, onEdit }) => {
+    const isGatekeeper = teacher?.appRole === 'gatekeeper';
     const isPresentToday = isDateTodayTrusted(teacher.lastAttendanceDate) || teacher.lastAttendanceDate === todayStr;
     const subjects = Array.isArray(teacher.displaySubjects) 
         ? teacher.displaySubjects 
@@ -505,17 +599,21 @@ const TeacherTableRow = ({ teacher, onDelete, onUpdate, schoolId, dbClasses, tod
                         width: '38px',
                         height: '38px',
                         borderRadius: '12px',
-                        background: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
+                        background: isGatekeeper
+                            ? 'linear-gradient(135deg, #10b981 0%, #047857 100%)'
+                            : 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         color: 'white',
                         fontWeight: '700',
                         fontSize: '0.9rem',
-                        boxShadow: '0 2px 8px rgba(109, 40, 217, 0.25)',
+                        boxShadow: isGatekeeper
+                            ? '0 2px 8px rgba(5, 150, 105, 0.28)'
+                            : '0 2px 8px rgba(109, 40, 217, 0.25)',
                         flexShrink: 0
                     }}>
-                        {teacher.name ? teacher.name.slice(0, 2).toUpperCase() : 'TC'}
+                        {isGatekeeper ? <ShieldCheck size={18} color="white" /> : (teacher.name ? teacher.name.slice(0, 2).toUpperCase() : 'TC')}
                     </div>
                     <div>
                         <div style={{ fontWeight: '700', color: '#1e293b', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
@@ -554,7 +652,19 @@ const TeacherTableRow = ({ teacher, onDelete, onUpdate, schoolId, dbClasses, tod
             {/* Assigned Classes */}
             <td style={{ padding: '1rem 1.25rem' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', maxWidth: '200px' }}>
-                    {assignedClasses && assignedClasses.length > 0 ? (
+                    {isGatekeeper ? (
+                        <span style={{
+                            fontSize: '0.73rem',
+                            padding: '0.22rem 0.6rem',
+                            borderRadius: '6px',
+                            background: '#ecfdf5',
+                            border: '1px solid #a7f3d0',
+                            color: '#047857',
+                            fontWeight: '700'
+                        }}>
+                            Gate QR Only
+                        </span>
+                    ) : assignedClasses && assignedClasses.length > 0 ? (
                         assignedClasses.map((cls, idx) => (
                             <span
                                 key={idx}
@@ -580,7 +690,19 @@ const TeacherTableRow = ({ teacher, onDelete, onUpdate, schoolId, dbClasses, tod
             {/* Subjects */}
             <td style={{ padding: '1rem 1.25rem' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', maxWidth: '220px' }}>
-                    {subjects && subjects.length > 0 ? (
+                    {isGatekeeper ? (
+                        <span style={{
+                            fontSize: '0.73rem',
+                            padding: '0.22rem 0.6rem',
+                            borderRadius: '6px',
+                            background: '#f0fdfa',
+                            border: '1px solid #99f6e4',
+                            color: '#0f766e',
+                            fontWeight: '600'
+                        }}>
+                            Camera / USB Gun
+                        </span>
+                    ) : subjects && subjects.length > 0 ? (
                         <>
                             {subjects.slice(0, 3).map((subj, idx) => (
                                 <span
@@ -767,8 +889,9 @@ const TeacherEditModal = ({ teacher, dbClasses, onCancel, onSave }) => {
         assignedClasses: Array.isArray(teacher.assignedClasses) ? teacher.assignedClasses : (teacher.assignedClass ? [teacher.assignedClass] : [])
     });
 
-    const purpleHeader = '#5b21b6';
-    const purpleAccent = '#8b5cf6';
+    const isGatekeeper = teacher?.appRole === 'gatekeeper';
+    const purpleHeader = isGatekeeper ? '#047857' : '#5b21b6';
+    const purpleAccent = isGatekeeper ? '#10b981' : '#8b5cf6';
     const subjectOptions = [
         'English', 'Urdu', 'Mathematics', 'Islamiyat', 'QURAN',
         'Social Study', 'Art', 'Science', 'Biology', 'Chemistry', 'Physic'
@@ -879,6 +1002,20 @@ const TeacherEditModal = ({ teacher, dbClasses, onCancel, onSave }) => {
                                 </div>
                             </div>
 
+                            {isGatekeeper ? (
+                                <div style={{
+                                    padding: '0.75rem 0.9rem',
+                                    borderRadius: '10px',
+                                    background: '#ffffff',
+                                    border: '1px dashed #6ee7b7',
+                                    color: '#065f46',
+                                    fontSize: '0.8rem',
+                                    fontWeight: '600'
+                                }}>
+                                    Teacher-only fields (Subjects, Classes, Salary) are locked for Gatekeeper. Click Next to update Login Email & Password.
+                                </div>
+                            ) : (
+                                <>
                             <div>
                                 <label style={{ fontSize: '0.7rem', fontWeight: '800', color: purpleHeader, display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Subjects</label>
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', background: '#fcfaff', padding: '0.75rem', borderRadius: '12px', border: '1px solid #ddd6fe' }}>
@@ -966,6 +1103,8 @@ const TeacherEditModal = ({ teacher, dbClasses, onCancel, onSave }) => {
                                     />
                                 </div>
                             </div>
+                                </>
+                            )}
 
                             <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
                                 <button
