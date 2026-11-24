@@ -36,6 +36,7 @@ const Transport = lazy(() => import('./pages/Transport'));
 const HRDocuments = lazy(() => import('./pages/HRDocuments'));
 const SchoolLeaving = lazy(() => import('./pages/SchoolLeaving'));
 const VerifySLC = lazy(() => import('./pages/VerifySLC'));
+const StudentIdCards = lazy(() => import('./pages/StudentIdCards'));
 const PageLoader = () => (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', width: '100%' }}>
     <div className="animate-spin" style={{ width: '40px', height: '40px', border: '3px solid #6366f1', borderTopColor: 'transparent', borderRadius: '50%' }} />
@@ -184,6 +185,11 @@ function App() {
               <Route path="school-leaving" element={
                 <ProtectedRoute requiredPermission="canManageSLC" pageName="School Leaving (SLC)">
                   <SchoolLeaving />
+                </ProtectedRoute>
+              } />
+              <Route path="id-cards" element={
+                <ProtectedRoute requiredPermission="canManageClasses" pageName="Student ID Cards">
+                  <StudentIdCards />
                 </ProtectedRoute>
               } />
               <Route path="news-feed" element={

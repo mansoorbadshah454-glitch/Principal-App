@@ -518,8 +518,22 @@ const TeacherTableRow = ({ teacher, onDelete, onUpdate, schoolId, dbClasses, tod
                         {teacher.name ? teacher.name.slice(0, 2).toUpperCase() : 'TC'}
                     </div>
                     <div>
-                        <div style={{ fontWeight: '700', color: '#1e293b', fontSize: '0.95rem' }}>
-                            {teacher.name}
+                        <div style={{ fontWeight: '700', color: '#1e293b', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                            <span>{teacher.name}</span>
+                            {teacher.appRole === 'gatekeeper' && (
+                                <span style={{
+                                    fontSize: '0.65rem',
+                                    fontWeight: '800',
+                                    padding: '0.15rem 0.5rem',
+                                    borderRadius: '999px',
+                                    background: '#ecfdf5',
+                                    color: '#047857',
+                                    border: '1px solid #a7f3d0',
+                                    letterSpacing: '0.04em'
+                                }}>
+                                    GATEKEEPER
+                                </span>
+                            )}
                         </div>
                         <div style={{ fontSize: '0.75rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '2px' }}>
                             {teacher.phone && (
@@ -1147,7 +1161,8 @@ const Teachers = () => {
         address: '',
         assignedClasses: [],
         username: '',
-        password: ''
+        password: '',
+        appRole: 'teacher'
     });
     const [teachers, setTeachers] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -1968,7 +1983,8 @@ const Teachers = () => {
             salary: teacher.salary || '',
             password: '', // Clear password field for security/edit mode
             subjects: Array.isArray(teacher.displaySubjects) ? teacher.displaySubjects : (Array.isArray(teacher.subjects) ? teacher.subjects : (teacher.subject ? [teacher.subject] : [])),
-            assignedClasses: Array.isArray(teacher.assignedClasses) ? teacher.assignedClasses : (teacher.assignedClass ? [teacher.assignedClass] : [])
+            assignedClasses: Array.isArray(teacher.assignedClasses) ? teacher.assignedClasses : (teacher.assignedClass ? [teacher.assignedClass] : []),
+            appRole: teacher.appRole || 'teacher'
         });
         setEditingId(teacher.id);
         setIsEditing(true);
@@ -2074,7 +2090,7 @@ const Teachers = () => {
 
                 // Clean up state after successful update
                 setShowAddTeacher(false);
-                setNewTeacher({ name: '', email: '', phone: '', salary: '', subjects: [], address: '', assignedClasses: [], username: '', password: '' });
+                setNewTeacher({ name: '', email: '', phone: '', salary: '', subjects: [], address: '', assignedClasses: [], username: '', password: '', appRole: 'teacher' });
                 setStep(1);
                 setIsEditing(false);
                 setEditingId(null);
@@ -2109,7 +2125,8 @@ const Teachers = () => {
                 await updateDoc(doc(db, `schools/${schoolId}/teachers`, newTeacherUid), {
                     displaySubjects: newTeacher.subjects,
                     password: newTeacher.password || '',
-                    manualPassword: newTeacher.password || ''
+                    manualPassword: newTeacher.password || '',
+                    appRole: newTeacher.appRole || 'teacher'
                 });
 
                 // Note: Doc creation is now handled entirely by the Cloud Function.
@@ -2135,7 +2152,7 @@ const Teachers = () => {
                 }
 
                 setShowAddTeacher(false);
-                setNewTeacher({ name: '', email: '', phone: '', salary: '', subjects: [], address: '', assignedClasses: [], username: '', password: '' });
+                setNewTeacher({ name: '', email: '', phone: '', salary: '', subjects: [], address: '', assignedClasses: [], username: '', password: '', appRole: 'teacher' });
                 setStep(1);
                 setIsEditing(false);
                 setEditingId(null);
@@ -2957,12 +2974,14 @@ const Teachers = () => {
                                     </button>
                                 )}
                                 <h2 style={{ fontSize: '1.5rem', fontWeight: '700' }}>
-                                    {isEditing ? (step === 1 ? 'Edit Teacher' : 'Update Credentials') : (step === 1 ? 'Add New Teacher' : 'Account Setup')}
+                                    {newTeacher.appRole === 'gatekeeper'
+                                        ? (isEditing ? 'Edit Gatekeeper' : 'Add New Gatekeeper')
+                                        : (isEditing ? (step === 1 ? 'Edit Teacher' : 'Update Credentials') : (step === 1 ? 'Add New Teacher' : 'Account Setup'))}
                                 </h2>
                             </div>
 
                             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                                {step === 1 && (
+                                {step === 1 && newTeacher.appRole !== 'gatekeeper' && (
                                     <button
                                         type="button"
                                         disabled={isSubmittingTeacher}
@@ -2997,6 +3016,48 @@ const Teachers = () => {
                         <form onSubmit={handleAddTeacher}>
                             {step === 1 ? (
                                 <>
+                                    {/* Account Role Selector: Teacher vs Gatekeeper */}
+                                    <div style={{ marginBottom: '1.25rem' }}>
+                                        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
+                                            App Access Role
+                                        </label>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                            {[
+                                                { id: 'teacher', label: 'Teacher', desc: 'Full teacher app access' },
+                                                { id: 'gatekeeper', label: 'Gatekeeper (QR Scanner)', desc: 'Restricted to Gate QR Scanner only' }
+                                            ].map((opt) => {
+                                                const active = (newTeacher.appRole || 'teacher') === opt.id;
+                                                return (
+                                                    <button
+                                                        key={opt.id}
+                                                        type="button"
+                                                        onClick={() => setNewTeacher({
+                                                            ...newTeacher,
+                                                            appRole: opt.id,
+                                                            ...(opt.id === 'gatekeeper' ? { assignedClasses: [], subjects: [] } : {})
+                                                        })}
+                                                        style={{
+                                                            textAlign: 'left',
+                                                            padding: '0.7rem 0.9rem',
+                                                            borderRadius: '10px',
+                                                            border: active ? '2px solid #4f46e5' : '1px solid #e2e8f0',
+                                                            background: active ? '#eef2ff' : '#f8fafc',
+                                                            cursor: 'pointer',
+                                                            transition: 'all 0.15s ease'
+                                                        }}
+                                                    >
+                                                        <div style={{ fontWeight: '700', fontSize: '0.88rem', color: active ? '#3730a3' : '#1e293b' }}>
+                                                            {opt.label}
+                                                        </div>
+                                                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
+                                                            {opt.desc}
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
                                         <div>
                                             <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: '600', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
@@ -3024,6 +3085,80 @@ const Teachers = () => {
                                         </div>
                                     </div>
 
+                                    {newTeacher.appRole === 'gatekeeper' ? (
+                                        <>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: '600', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
+                                                        Login Email
+                                                    </label>
+                                                    <input
+                                                        type="email" placeholder="e.g. gatekeeper@school.com"
+                                                        value={newTeacher.username || newTeacher.email}
+                                                        onChange={(e) => setNewTeacher({ ...newTeacher, username: e.target.value, email: e.target.value })}
+                                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e2e8f0', outline: 'none' }}
+                                                        required
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: '600', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
+                                                        Password
+                                                    </label>
+                                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                                        <input
+                                                            type={showAddTeacherPassword ? "text" : "password"}
+                                                            placeholder={isEditing ? "Leave blank to keep current" : "Set a strong password"}
+                                                            value={newTeacher.password}
+                                                            onChange={(e) => setNewTeacher({ ...newTeacher, password: e.target.value })}
+                                                            style={{ width: '100%', padding: '0.75rem', paddingRight: '2.5rem', borderRadius: '8px', border: '1px solid #e2e8f0', outline: 'none' }}
+                                                            required={!isEditing}
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowAddTeacherPassword(!showAddTeacherPassword)}
+                                                            style={{ position: 'absolute', right: '0.75rem', background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center', color: '#64748b' }}
+                                                            title={showAddTeacherPassword ? "Hide password" : "View password"}
+                                                        >
+                                                            {showAddTeacherPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div style={{
+                                                padding: '0.8rem 1rem',
+                                                borderRadius: '10px',
+                                                background: '#f8fafc',
+                                                border: '1px dashed #cbd5e1',
+                                                color: '#64748b',
+                                                fontSize: '0.82rem',
+                                                marginBottom: '1.5rem'
+                                            }}>
+                                                Teacher-only fields (Subjects, Assigned Classes, Address) are locked for Gatekeeper accounts.
+                                            </div>
+
+                                            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                                <button
+                                                    type="submit"
+                                                    disabled={isSubmittingTeacher}
+                                                    className="btn-primary"
+                                                    style={{
+                                                        padding: '0.78rem 1.8rem', borderRadius: '10px',
+                                                        cursor: isSubmittingTeacher ? 'not-allowed' : 'pointer', fontWeight: '700',
+                                                        boxShadow: '0 4px 12px rgba(99, 102, 241, 0.25)',
+                                                        opacity: isSubmittingTeacher ? 0.7 : 1,
+                                                        display: 'flex', alignItems: 'center', gap: '0.5rem'
+                                                    }}
+                                                >
+                                                    {isSubmittingTeacher && <Loader2 className="animate-spin" size={18} />}
+                                                    {isSubmittingTeacher
+                                                        ? (isEditing ? 'Updating Gatekeeper...' : 'Creating Gatekeeper...')
+                                                        : (isEditing ? 'Update Gatekeeper' : 'Create Gatekeeper Account')}
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
                                         <div>
                                             <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: '600', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
@@ -3155,6 +3290,8 @@ const Teachers = () => {
                                             })}
                                         </div>
                                     </div>
+                                        </>
+                                    )}
                                 </>
                             ) : (
                                 <div className="animate-fade-in-up">
