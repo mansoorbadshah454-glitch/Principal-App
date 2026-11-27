@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { auth, db } from '../firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { Mail, Lock, ArrowRight, Loader2, Layout, UserCheck, Users, Zap, Award, Building, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, ArrowRight, ArrowLeft, Globe, Loader2, Layout, UserCheck, Users, Zap, Award, Building, Eye, EyeOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { functions } from '../firebase';
 
@@ -338,6 +338,34 @@ const Login = () => {
             <div style={{ position: 'fixed', top: '-10%', left: '-5%', width: '50%', height: '50%', background: 'radial-gradient(circle, rgba(79, 70, 229, 0.1) 0%, transparent 70%)', zIndex: 1 }} />
             <div style={{ position: 'fixed', bottom: '-10%', right: '-5%', width: '50%', height: '50%', background: 'radial-gradient(circle, rgba(6, 182, 212, 0.1) 0%, transparent 70%)', zIndex: 1 }} />
 
+            {/* Top-Left Back to Main Website Button */}
+            <a
+                href="https://maischools.com"
+                style={{
+                    position: 'fixed',
+                    top: '1.5rem',
+                    left: '1.5rem',
+                    zIndex: 50,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.6rem 1.1rem',
+                    borderRadius: '999px',
+                    background: 'rgba(15, 23, 42, 0.75)',
+                    backdropFilter: 'blur(12px)',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    color: '#e2e8f0',
+                    textDecoration: 'none',
+                    fontSize: '0.85rem',
+                    fontWeight: '600',
+                    boxShadow: '0 8px 20px rgba(0, 0, 0, 0.3)',
+                    transition: 'all 0.2s ease'
+                }}
+            >
+                <ArrowLeft size={16} color="#38bdf8" />
+                <span>Back to Mai SMS Website</span>
+            </a>
+
             {/* Left Content: Info Section (Desktop) */}
             <div style={{
                 flex: 1.2,
@@ -671,9 +699,28 @@ const Login = () => {
                         </button>
                     </form>
 
-                    <div style={{ textAlign: 'center', marginTop: '3rem' }}>
-                        <p style={{ color: '#64748b' }}>
-                            System issues? <a href="mailto:support@school.com" style={{ color: '#818cf8', fontWeight: '700', textDecoration: 'none' }}>Contact Support</a>
+                    <div style={{ textAlign: 'center', marginTop: '2.5rem', display: 'flex', flexDirection: 'column', gap: '0.85rem', alignItems: 'center' }}>
+                        <a
+                            href="https://maischools.com"
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                padding: '0.6rem 1.2rem',
+                                borderRadius: '12px',
+                                background: 'rgba(99, 102, 241, 0.12)',
+                                border: '1px solid rgba(99, 102, 241, 0.28)',
+                                color: '#c7d2fe',
+                                textDecoration: 'none',
+                                fontSize: '0.88rem',
+                                fontWeight: '600'
+                            }}
+                        >
+                            <Globe size={16} color="#38bdf8" />
+                            <span>Visit Mai SMS Official Website</span>
+                        </a>
+                        <p style={{ color: '#64748b', fontSize: '0.88rem', margin: 0 }}>
+                            System issues? <a href="mailto:support@maischools.com" style={{ color: '#818cf8', fontWeight: '700', textDecoration: 'none' }}>Contact Support</a> • Powered by <strong style={{ color: '#94a3b8' }}>MAI Tech</strong>
                         </p>
                     </div>
                 </div>
