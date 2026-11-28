@@ -37,6 +37,7 @@ const HRDocuments = lazy(() => import('./pages/HRDocuments'));
 const SchoolLeaving = lazy(() => import('./pages/SchoolLeaving'));
 const VerifySLC = lazy(() => import('./pages/VerifySLC'));
 const StudentIdCards = lazy(() => import('./pages/StudentIdCards'));
+const DateSheet = lazy(() => import('./pages/DateSheet'));
 const PageLoader = () => (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', width: '100%' }}>
     <div className="animate-spin" style={{ width: '40px', height: '40px', border: '3px solid #6366f1', borderTopColor: 'transparent', borderRadius: '50%' }} />
@@ -235,6 +236,11 @@ function App() {
               <Route path="exams" element={
                 <ProtectedRoute requiredPermission="canManageExams" pageName="Exams">
                   <Exams />
+                </ProtectedRoute>
+              } />
+              <Route path="date-sheet" element={
+                <ProtectedRoute requiredPermission="canManageExams" pageName="Exam Date Sheets">
+                  <DateSheet />
                 </ProtectedRoute>
               } />
               <Route path="exam-importer" element={
