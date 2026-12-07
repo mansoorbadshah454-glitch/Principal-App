@@ -5,13 +5,13 @@ import {
     Save, Sparkles, PaintBucket, MousePointer2, AlertTriangle, Check,
     X, ArrowRight, RotateCcw, FileText, Scissors, LayoutGrid, Eye,
     SlidersHorizontal, BookOpen, Clock, CheckCircle2, Loader2, Eraser,
-    Layers, ChevronDown
+    Layers, ChevronDown, Send, Bell, EyeOff, ShieldCheck
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { db, auth } from '../firebase';
 import {
     collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
-    query, orderBy, serverTimestamp
+    query, orderBy, serverTimestamp, writeBatch
 } from 'firebase/firestore';
 import { getClassOrder } from '../utils/studentSequenceHelper';
 
@@ -112,12 +112,24 @@ export default function DateSheet() {
         phone: ''
     });
     const [availableClasses, setAvailableClasses] = useState([]);
+    const [schoolExams, setSchoolExams] = useState([]);
     const [savedSheets, setSavedSheets] = useState([]);
     const [activeSheetId, setActiveSheetId] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [exportingPng, setExportingPng] = useState(false);
     const [toast, setToast] = useState(null);
+
+    // --- Publish to Parents State ---
+    const [isPublishedToParents, setIsPublishedToParents] = useState(false);
+    const [linkedExamId, setLinkedExamId] = useState('');
+    const [linkedExamTitle, setLinkedExamTitle] = useState('');
+    const [publishVersion, setPublishVersion] = useState(0);
+    const [showPublishModal, setShowPublishModal] = useState(false);
+    const [selectedPublishExamId, setSelectedPublishExamId] = useState('');
+    const [notifyParentsOnPublish, setNotifyParentsOnPublish] = useState(true);
+    const [publishing, setPublishing] = useState(false);
+    const [publishStatusText, setPublishStatusText] = useState('');
 
     // --- Active Workspace Tab ---
     const [activeTab, setActiveTab] = useState('builder'); // 'builder' | 'preview'
@@ -294,6 +306,29 @@ export default function DateSheet() {
                     // Fallback without orderBy if index missing
                     const sheetsSnap = await getDocs(collection(db, `schools/${schoolId}/dateSheets`));
                     setSavedSheets(sheetsSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+                }
+
+                // Load school exams for "Publish to Parents" linking
+                try {
+                    const examsSnap = await getDocs(collection(db, `schools/${schoolId}/exams`));
+                    const loadedExams = examsSnap.docs.map((d) => ({
+                        id: d.id,
+                        title: d.data().title || d.id,
+                        session: d.data().session || '2025-2026',
+                        status: d.data().status || 'active'
+                    }));
+                    if (loadedExams.length > 0) {
+                        setSchoolExams(loadedExams);
+                    } else {
+                        setSchoolExams([
+                            { id: 'monthly_test_2026', title: 'Monthly Class Test 2026', session: '2025-2026' },
+                            { id: 'first_term_2026', title: 'First Term Examination 2026', session: '2025-2026' },
+                            { id: 'mid_term_2026', title: 'Mid Term Examination 2026', session: '2025-2026' },
+                            { id: 'final_term_2026', title: 'Annual / Final Examination 2026', session: '2025-2026' }
+                        ]);
+                    }
+                } catch (err) {
+                    console.warn('[DateSheet] Could not load exams:', err);
                 }
             } catch (err) {
                 console.error('[DateSheet] Load error:', err);
@@ -574,6 +609,10 @@ export default function DateSheet() {
     const handleLoadSavedSheet = (sheetId) => {
         if (!sheetId) {
             setActiveSheetId(null);
+            setIsPublishedToParents(false);
+            setLinkedExamId('');
+            setLinkedExamTitle('');
+            setPublishVersion(0);
             return;
         }
         const sheet = savedSheets.find((s) => s.id === sheetId);
@@ -598,11 +637,19 @@ export default function DateSheet() {
         if (sheet.printMode) setPrintMode(sheet.printMode);
         if (sheet.orientation) setOrientation(sheet.orientation);
         if (sheet.brandColor) setBrandColor(sheet.brandColor);
+        setIsPublishedToParents(sheet.isPublishedToParents === true);
+        setLinkedExamId(sheet.linkedExamId || '');
+        setLinkedExamTitle(sheet.linkedExamTitle || '');
+        setPublishVersion(Number(sheet.publishVersion) || 0);
         showToast(`Loaded "${sheet.examTitle}"`);
     };
 
     const handleCloneCurrent = () => {
         setActiveSheetId(null);
+        setIsPublishedToParents(false);
+        setLinkedExamId('');
+        setLinkedExamTitle('');
+        setPublishVersion(0);
         setExamTitle((prev) => (prev.includes('(Copy)') ? prev : `${prev} (Copy)`));
         showToast('Cloned as a new draft! Change dates or title and click Save.');
     };
@@ -614,9 +661,249 @@ export default function DateSheet() {
             await deleteDoc(doc(db, `schools/${schoolId}/dateSheets`, activeSheetId));
             setSavedSheets((prev) => prev.filter((s) => s.id !== activeSheetId));
             setActiveSheetId(null);
+            setIsPublishedToParents(false);
+            setLinkedExamId('');
+            setLinkedExamTitle('');
+            setPublishVersion(0);
             showToast('Saved Date Sheet deleted.');
         } catch (err) {
             showToast('Delete failed: ' + err.message, 'error');
+        }
+    };
+
+    // --- Publish to Parents Workflow ---
+    const handleOpenPublishModal = () => {
+        // Smart pre-selection: keep existing linkedExamId, or auto-match examTitle to a school exam
+        if (linkedExamId && schoolExams.some((e) => e.id === linkedExamId)) {
+            setSelectedPublishExamId(linkedExamId);
+        } else if (schoolExams.length > 0) {
+            const titleLower = (examTitle || '').toLowerCase();
+            const smartMatch = schoolExams.find((e) => {
+                const et = (e.title || '').toLowerCase();
+                if (titleLower.includes('mid') && et.includes('mid')) return true;
+                if ((titleLower.includes('first') || titleLower.includes('1st')) && (et.includes('first') || et.includes('1st'))) return true;
+                if ((titleLower.includes('final') || titleLower.includes('annual')) && (et.includes('final') || et.includes('annual'))) return true;
+                if (titleLower.includes('monthly') && et.includes('monthly')) return true;
+                return false;
+            });
+            setSelectedPublishExamId(smartMatch ? smartMatch.id : schoolExams[0].id);
+        } else {
+            setSelectedPublishExamId('');
+        }
+        setShowPublishModal(true);
+    };
+
+    const handleConfirmPublishToParents = async () => {
+        if (!schoolId) {
+            showToast('School ID not ready yet.', 'error');
+            return;
+        }
+        if (!selectedPublishExamId) {
+            showToast('Please select which Exam this Date Sheet belongs to.', 'error');
+            return;
+        }
+
+        const targetExam = schoolExams.find((e) => e.id === selectedPublishExamId);
+        const targetExamTitle = targetExam?.title || examTitle.trim() || 'Examination';
+
+        // Build clean per-class schedule map so Parent App reads only their child's class
+        const publishedClassSchedules = {};
+        const includedClassIds = [];
+        const includedClassNames = [];
+
+        activeColumns.forEach((col) => {
+            const rowsForClass = dateRows.map((row) => {
+                const rawVal = (gridData[cellKey(row.id, col.id)] || '').trim();
+                const isOff = !rawVal || rawVal.toLowerCase() === 'off';
+                return {
+                    dateIso: row.iso || row.id,
+                    displayDate: row.displayDate || formatShortDate(row.iso || row.id),
+                    day: row.day || getDayFromIso(row.iso || row.id),
+                    subject: isOff ? 'Off' : rawVal,
+                    isOff
+                };
+            });
+
+            const paperCount = rowsForClass.filter((r) => !r.isOff).length;
+            if (paperCount > 0) {
+                publishedClassSchedules[col.id] = {
+                    classId: col.id,
+                    className: col.name,
+                    paperCount,
+                    papers: rowsForClass
+                };
+                includedClassIds.push(col.id);
+                includedClassNames.push(col.name);
+            }
+        });
+
+        if (includedClassIds.length === 0) {
+            showToast('Please add at least one subject paper in the grid before publishing.', 'error');
+            return;
+        }
+
+        setPublishing(true);
+        setPublishStatusText('Saving & publishing Date Sheet...');
+
+        try {
+            const nextVersion = (Number(publishVersion) || 0) + 1;
+            const cleanNotes = showNoteBox ? noteLines.filter((l) => (l || '').trim().length > 0) : [];
+
+            const payload = {
+                examTitle: examTitle.trim() || targetExamTitle,
+                sessionText: sessionText.trim(),
+                timingText: showTiming ? timingText.trim() : '',
+                showTiming,
+                startDate,
+                endDate,
+                skipSundays,
+                dateRows,
+                selectedClassIds,
+                customClasses,
+                gridData,
+                showEmptyAsOff,
+                showNoteBox,
+                noteLang,
+                noteLines: cleanNotes,
+                showSignatureFooter,
+                printMode,
+                orientation,
+                brandColor,
+                // Parent Publishing Metadata
+                isPublishedToParents: true,
+                linkedExamId: selectedPublishExamId,
+                linkedExamTitle: targetExamTitle,
+                publishedClassIds: includedClassIds,
+                publishedClassSchedules,
+                publishVersion: nextVersion,
+                notifyParents: notifyParentsOnPublish,
+                publishedAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
+            };
+
+            let docId = activeSheetId;
+            if (docId) {
+                await updateDoc(doc(db, `schools/${schoolId}/dateSheets`, docId), payload);
+                setSavedSheets((prev) =>
+                    prev.map((s) => (s.id === docId ? { ...s, ...payload } : s))
+                );
+            } else {
+                const docRef = await addDoc(collection(db, `schools/${schoolId}/dateSheets`), {
+                    ...payload,
+                    createdAt: serverTimestamp()
+                });
+                docId = docRef.id;
+                setActiveSheetId(docId);
+                setSavedSheets((prev) => [{ id: docId, ...payload }, ...prev]);
+            }
+
+            setIsPublishedToParents(true);
+            setLinkedExamId(selectedPublishExamId);
+            setLinkedExamTitle(targetExamTitle);
+            setPublishVersion(nextVersion);
+
+            // Dispatch targeted in-app notifications per child's parent (matches Exams.jsx pipeline)
+            let notifiedCount = 0;
+            if (notifyParentsOnPublish) {
+                setPublishStatusText('Sending notifications to parents...');
+                try {
+                    const includedIdSet = new Set(includedClassIds);
+                    const includedNameSet = new Set(includedClassNames.map((n) => n.toLowerCase().trim()));
+                    const studentsSnap = await getDocs(collection(db, `schools/${schoolId}/students`));
+
+                    const notifEntries = [];
+                    const seenKeys = new Set();
+
+                    studentsSnap.docs.forEach((sDoc) => {
+                        const sData = sDoc.data();
+                        if (sData.status === 'left' || sData.status === 'inactive' || sData.status === 'deleted') return;
+                        const sClassId = sData.classId || '';
+                        const sClassName = (sData.className || sData.class || '').toString();
+                        const matched =
+                            includedIdSet.has(sClassId) ||
+                            (sClassName && includedNameSet.has(sClassName.toLowerCase().trim()));
+                        if (!matched) return;
+
+                        const parentId = sData.parentDetails?.parentId || sData.parentId || '';
+                        if (!parentId) return;
+
+                        const dedupeKey = `${parentId}__${sDoc.id}`;
+                        if (seenKeys.has(dedupeKey)) return;
+                        seenKeys.add(dedupeKey);
+
+                        const studentName = sData.name || sData.fullName || 'Your Child';
+                        const clsLabel = sClassName || publishedClassSchedules[sClassId]?.className || 'Class';
+                        const paperCount = publishedClassSchedules[sClassId]?.paperCount || '';
+                        const paperCountText = paperCount ? ` (${paperCount} papers)` : '';
+
+                        notifEntries.push({
+                            parentId,
+                            studentId: sDoc.id,
+                            studentName,
+                            classId: sClassId,
+                            className: clsLabel,
+                            examId: selectedPublishExamId,
+                            dateSheetId: docId,
+                            title: `📅 ${targetExamTitle} Date Sheet`,
+                            message: `Exam Date Sheet for ${studentName} (${clsLabel})${paperCountText} has been published. Open Result Card tab to view full schedule.`,
+                            type: 'datesheet',
+                            read: false,
+                            createdAt: serverTimestamp()
+                        });
+                    });
+
+                    // Write notifications in safe Firestore batches (max 400 per batch)
+                    const CHUNK = 400;
+                    for (let i = 0; i < notifEntries.length; i += CHUNK) {
+                        const batch = writeBatch(db);
+                        const slice = notifEntries.slice(i, i + CHUNK);
+                        slice.forEach((entry) => {
+                            const nRef = doc(collection(db, `schools/${schoolId}/notifications`));
+                            batch.set(nRef, entry);
+                        });
+                        await batch.commit();
+                    }
+                    notifiedCount = notifEntries.length;
+                } catch (notifErr) {
+                    console.warn('[DateSheet] Parent in-app notification warning:', notifErr);
+                }
+            }
+
+            setShowPublishModal(false);
+            showToast(
+                notifyParentsOnPublish
+                    ? `Published to Parents (${includedClassIds.length} classes${notifiedCount > 0 ? `, ${notifiedCount} parent alerts sent` : ''})!`
+                    : `Date Sheet published to Parents (${includedClassIds.length} classes)!`
+            );
+        } catch (err) {
+            console.error('[DateSheet] Publish error:', err);
+            showToast('Publish failed: ' + (err.message || 'Unknown error'), 'error');
+        } finally {
+            setPublishing(false);
+            setPublishStatusText('');
+        }
+    };
+
+    const handleUnpublishFromParents = async () => {
+        if (!activeSheetId || !schoolId) return;
+        if (!window.confirm('Unpublish this Date Sheet from Parent Mobile Apps? Parents will no longer see it until you publish again.')) return;
+        setPublishing(true);
+        try {
+            await updateDoc(doc(db, `schools/${schoolId}/dateSheets`, activeSheetId), {
+                isPublishedToParents: false,
+                unpublishedAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
+            });
+            setIsPublishedToParents(false);
+            setSavedSheets((prev) =>
+                prev.map((s) => (s.id === activeSheetId ? { ...s, isPublishedToParents: false } : s))
+            );
+            setShowPublishModal(false);
+            showToast('Date Sheet unpublished from Parent Apps.');
+        } catch (err) {
+            showToast('Unpublish failed: ' + (err.message || 'Unknown error'), 'error');
+        } finally {
+            setPublishing(false);
         }
     };
 
@@ -1034,6 +1321,176 @@ export default function DateSheet() {
                 document.body
             )}
 
+            {/* Publish to Parents Confirmation Modal (Portaled to body) */}
+            {showPublishModal && createPortal(
+                <div
+                    style={{ position: 'fixed', inset: 0, zIndex: 9999 }}
+                    className="bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+                    onClick={() => !publishing && setShowPublishModal(false)}
+                >
+                    <div
+                        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Modal Header */}
+                        <div className="bg-gradient-to-r from-violet-700 to-indigo-600 px-5 py-4 flex items-center justify-between text-white">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+                                    <Send className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-extrabold tracking-tight">
+                                        {isPublishedToParents ? 'Update Published Date Sheet' : 'Publish Date Sheet to Parents'}
+                                    </h3>
+                                    <p className="text-xs text-violet-100">
+                                        Each parent will see ONLY their own child&apos;s class schedule
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => !publishing && setShowPublishModal(false)}
+                                className="p-1.5 rounded-lg hover:bg-white/15 transition"
+                                disabled={publishing}
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Modal Body */}
+                        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+                            {/* Exam Selector */}
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                    Link to Examination (Result Card Tab) *
+                                </label>
+                                <select
+                                    value={selectedPublishExamId}
+                                    onChange={(e) => setSelectedPublishExamId(e.target.value)}
+                                    disabled={publishing}
+                                    className="w-full text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                                >
+                                    <option value="">-- Select Examination --</option>
+                                    {schoolExams.map((ex) => (
+                                        <option key={ex.id} value={ex.id}>
+                                            {ex.title} ({ex.session || '2025-2026'})
+                                        </option>
+                                    ))}
+                                </select>
+                                <p className="text-[11px] text-slate-500 mt-1">
+                                    Parents will find this Date Sheet by tapping this exam card inside their child&apos;s <strong>Result Card</strong> tab.
+                                </p>
+                            </div>
+
+                            {/* Included Classes Preview */}
+                            <div className="bg-slate-50 rounded-xl border border-slate-200 p-3.5">
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="text-xs font-bold text-slate-700">Classes Included in This Date Sheet</span>
+                                    <span className="text-[11px] font-bold text-violet-700 bg-violet-100 px-2 py-0.5 rounded-full">
+                                        {activeColumns.filter((c) => (classPaperCounts[c.id] || 0) > 0).length} / {activeColumns.length} Ready
+                                    </span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {activeColumns.map((col) => {
+                                        const count = classPaperCounts[col.id] || 0;
+                                        return (
+                                            <span
+                                                key={col.id}
+                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                                                    count > 0
+                                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                                        : 'bg-slate-100 text-slate-400 border-slate-200 line-through'
+                                                }`}
+                                            >
+                                                {col.name}
+                                                <span className="opacity-75">({count})</span>
+                                            </span>
+                                        );
+                                    })}
+                                </div>
+                                {activeColumns.some((c) => (classPaperCounts[c.id] || 0) === 0) && (
+                                    <p className="text-[11px] text-amber-700 mt-2 flex items-center gap-1">
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                        Classes with (0) papers will be skipped automatically.
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Push & In-App Notification Toggle */}
+                            <label className="flex items-start gap-3 p-3.5 rounded-xl border border-violet-200 bg-violet-50/60 cursor-pointer hover:bg-violet-50 transition">
+                                <input
+                                    type="checkbox"
+                                    checked={notifyParentsOnPublish}
+                                    onChange={(e) => setNotifyParentsOnPublish(e.target.checked)}
+                                    disabled={publishing}
+                                    className="mt-0.5 w-4 h-4 rounded text-violet-600 focus:ring-violet-500"
+                                />
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
+                                        <Bell className="w-3.5 h-3.5 text-violet-600" />
+                                        Send Push &amp; In-App Notification to Parents
+                                    </div>
+                                    <p className="text-[11px] text-violet-700/80 mt-0.5">
+                                        Instantly alerts parents on their mobile phones that their child&apos;s Exam Date Sheet is now available.
+                                    </p>
+                                </div>
+                            </label>
+
+                            {duplicateMap.summary.length > 0 && (
+                                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+                                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                    <span>
+                                        <strong>Heads up:</strong> {duplicateMap.summary.length} duplicate subject(s) detected in your grid. You can still publish, or cancel to review first.
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Modal Footer */}
+                        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+                            <div>
+                                {isPublishedToParents && activeSheetId && (
+                                    <button
+                                        onClick={handleUnpublishFromParents}
+                                        disabled={publishing}
+                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition disabled:opacity-50"
+                                    >
+                                        <EyeOff className="w-3.5 h-3.5" />
+                                        Unpublish
+                                    </button>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => setShowPublishModal(false)}
+                                    disabled={publishing}
+                                    className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition disabled:opacity-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleConfirmPublishToParents}
+                                    disabled={publishing || !selectedPublishExamId}
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 shadow-md transition disabled:opacity-50"
+                                >
+                                    {publishing ? (
+                                        <>
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            <span>{publishStatusText || 'Publishing...'}</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Send className="w-3.5 h-3.5" />
+                                            <span>{isPublishedToParents ? 'Confirm & Update' : 'Confirm & Publish'}</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
+
             {/* Top Header Bar */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 md:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div className="flex items-start gap-3.5">
@@ -1046,6 +1503,12 @@ export default function DateSheet() {
                             <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
                                 Fast Visual Builder
                             </span>
+                            {isPublishedToParents && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                    Live on Parent App{linkedExamTitle ? ` • ${linkedExamTitle}` : ''}
+                                </span>
+                            )}
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
                             Create, paint, preview & print A4 Master Date Sheets, WhatsApp PNGs, and Class Diary Slips in minutes.
@@ -1063,19 +1526,10 @@ export default function DateSheet() {
                         <option value="">+ New Draft ({savedSheets.length} saved)</option>
                         {savedSheets.map((s) => (
                             <option key={s.id} value={s.id}>
-                                {s.examTitle} ({s.sessionText || 'Draft'})
+                                {s.isPublishedToParents ? '🟢 ' : ''}{s.examTitle} ({s.sessionText || 'Draft'})
                             </option>
                         ))}
                     </select>
-
-                    <button
-                        onClick={handleLoadSampleDemo}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
-                        title="Fill a sample Mid Exam Date Sheet to test immediately"
-                    >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        Load Sample
-                    </button>
 
                     <button
                         onClick={handleCloneCurrent}
@@ -1106,20 +1560,31 @@ export default function DateSheet() {
                     </button>
 
                     <button
+                        onClick={handleOpenPublishModal}
+                        disabled={publishing}
+                        className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-60 ${
+                            isPublishedToParents
+                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700'
+                                : 'bg-gradient-to-r from-violet-600 to-purple-600 text-white hover:from-violet-700 hover:to-purple-700'
+                        }`}
+                        title="Publish this Date Sheet to Parent Mobile Apps (filtered per child's class)"
+                    >
+                        {publishing ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : isPublishedToParents ? (
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                        ) : (
+                            <Send className="w-3.5 h-3.5" />
+                        )}
+                        {isPublishedToParents ? 'Published ✓' : 'Publish to Parents'}
+                    </button>
+
+                    <button
                         onClick={handlePrintSheet}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 shadow-sm transition"
                     >
                         <Printer className="w-3.5 h-3.5" />
                         Print / PDF
-                    </button>
-
-                    <button
-                        onClick={handleDownloadPng}
-                        disabled={exportingPng}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition disabled:opacity-60"
-                    >
-                        {exportingPng ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                        WhatsApp PNG
                     </button>
                 </div>
             </div>
