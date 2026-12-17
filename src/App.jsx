@@ -38,6 +38,7 @@ const SchoolLeaving = lazy(() => import('./pages/SchoolLeaving'));
 const VerifySLC = lazy(() => import('./pages/VerifySLC'));
 const StudentIdCards = lazy(() => import('./pages/StudentIdCards'));
 const DateSheet = lazy(() => import('./pages/DateSheet'));
+const VideoTutorials = lazy(() => import('./pages/VideoTutorials'));
 const PageLoader = () => (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', width: '100%' }}>
     <div className="animate-spin" style={{ width: '40px', height: '40px', border: '3px solid #6366f1', borderTopColor: 'transparent', borderRadius: '50%' }} />
@@ -159,17 +160,17 @@ function App() {
                 </ProtectedRoute>
               } />
               <Route path="collections" element={
-                <ProtectedRoute requiredPermission="canManageCollections" pageName="Fee Collections">
+                <ProtectedRoute requiredPermission="canManageCollections" requiredModule="feeCollections" pageName="Fee Collections">
                   <Collections />
                 </ProtectedRoute>
               } />
               <Route path="collections/:classId" element={
-                <ProtectedRoute requiredPermission="canManageCollections" pageName="Class Collection">
+                <ProtectedRoute requiredPermission="canManageCollections" requiredModule="feeCollections" pageName="Class Collection">
                   <ClassCollection />
                 </ProtectedRoute>
               } />
               <Route path="store" element={
-                <ProtectedRoute requiredPermission="canManageStore" pageName="Store & Inventory">
+                <ProtectedRoute requiredPermission="canManageStore" requiredModule="store" pageName="Store & Inventory">
                   <Store />
                 </ProtectedRoute>
               } />
@@ -184,22 +185,22 @@ function App() {
                 </ProtectedRoute>
               } />
               <Route path="school-leaving" element={
-                <ProtectedRoute requiredPermission="canManageSLC" pageName="School Leaving (SLC)">
+                <ProtectedRoute requiredPermission="canManageSLC" requiredModule="slc" pageName="School Leaving (SLC)">
                   <SchoolLeaving />
                 </ProtectedRoute>
               } />
               <Route path="id-cards" element={
-                <ProtectedRoute requiredPermission="canManageClasses" pageName="Student ID Cards">
+                <ProtectedRoute requiredPermission="canManageClasses" requiredModule="gatekeeperQr" pageName="Student ID Cards">
                   <StudentIdCards />
                 </ProtectedRoute>
               } />
               <Route path="news-feed" element={
-                <ProtectedRoute requiredPermission="canManageNewsFeed" pageName="News Feeds">
+                <ProtectedRoute requiredPermission="canManageNewsFeed" requiredModule="newsFeed" pageName="News Feeds">
                   <NewsFeed />
                 </ProtectedRoute>
               } />
               <Route path="inbox" element={
-                <ProtectedRoute requiredPermission="canManageInbox" pageName="Inbox">
+                <ProtectedRoute requiredPermission="canManageInbox" requiredModule="inbox" pageName="Inbox">
                   <Inbox />
                 </ProtectedRoute>
               } />
@@ -209,12 +210,12 @@ function App() {
                 </ProtectedRoute>
               } />
               <Route path="users" element={
-                <ProtectedRoute requiredPermission="canManageUsers" pageName="User Administration">
+                <ProtectedRoute requiredPermission="canManageUsers" requiredModule="subAdmins" pageName="User Administration">
                   <Users />
                 </ProtectedRoute>
               } />
               <Route path="hr-documents" element={
-                <ProtectedRoute requiredPermission="canManageHRDocs" pageName="HR Documents">
+                <ProtectedRoute requiredPermission="canManageHRDocs" requiredModule="hrDocs" pageName="HR Documents">
                   <HRDocuments />
                 </ProtectedRoute>
               } />
@@ -224,35 +225,36 @@ function App() {
                 </ProtectedRoute>
               } />
               <Route path="paper-generator" element={
-                <ProtectedRoute requiredPermission="canManagePaperGenerator" pageName="Exam Papers Hub">
+                <ProtectedRoute requiredPermission="canManagePaperGenerator" requiredModule="paperGenerator" pageName="Exam Papers Hub">
                   <ExamPapersHub />
                 </ProtectedRoute>
               } />
               <Route path="exam-papers" element={
-                <ProtectedRoute requiredPermission="canManagePaperGenerator" pageName="Exam Papers Hub">
+                <ProtectedRoute requiredPermission="canManagePaperGenerator" requiredModule="paperGenerator" pageName="Exam Papers Hub">
                   <ExamPapersHub />
                 </ProtectedRoute>
               } />
               <Route path="exams" element={
-                <ProtectedRoute requiredPermission="canManageExams" pageName="Exams">
+                <ProtectedRoute requiredPermission="canManageExams" requiredModule="exams" pageName="Exams">
                   <Exams />
                 </ProtectedRoute>
               } />
               <Route path="date-sheet" element={
-                <ProtectedRoute requiredPermission="canManageExams" pageName="Exam Date Sheets">
+                <ProtectedRoute requiredPermission="canManageExams" requiredModule="exams" pageName="Exam Date Sheets">
                   <DateSheet />
                 </ProtectedRoute>
               } />
               <Route path="exam-importer" element={
-                <ProtectedRoute requiredPermission="canManageExams" pageName="Smart Exam Importer">
+                <ProtectedRoute requiredPermission="canManageExams" requiredModule="smartImporters" pageName="Smart Exam Importer">
                   <SmartExamImporter />
                 </ProtectedRoute>
               } />
               <Route path="student-importer" element={
-                <ProtectedRoute requiredPermission="canManageAdmissions" pageName="Smart Student Importer">
+                <ProtectedRoute requiredPermission="canManageAdmissions" requiredModule="smartImporters" pageName="Smart Student Importer">
                   <SmartStudentImporter />
                 </ProtectedRoute>
               } />
+              <Route path="tutorials" element={<VideoTutorials />} />
             </Route>
           </Routes>
         </Suspense>

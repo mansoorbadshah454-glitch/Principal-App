@@ -4,7 +4,7 @@ import {
     LayoutDashboard, UserPlus, Users, UserCheck, GraduationCap,
     Wallet, TrendingUp, UserCog, LogOut, Shield, Settings as SettingsIcon,
     FileText, Tv, FileCheck, Mail, Award, ShoppingBag, ChevronDown, Bus, Lock, DoorOpen,
-    Camera, QrCode, CalendarDays
+    Camera, QrCode, CalendarDays, PlayCircle
 } from 'lucide-react';
 import { auth, db } from '../firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -18,7 +18,7 @@ const NAV_GROUPS = [
         label: 'Overview',
         items: [
             { icon: LayoutDashboard, label: 'Dashboard', path: '/', permission: 'canViewDashboard' },
-            { icon: FileText, label: 'News Feeds', path: '/news-feed', permission: 'canManageNewsFeed' },
+            { icon: FileText, label: 'News Feeds', path: '/news-feed', permission: 'canManageNewsFeed', module: 'newsFeed' },
             { icon: UserPlus, label: 'New Admission', path: '/admission', permission: 'canManageAdmissions' }
         ]
     },
@@ -27,20 +27,20 @@ const NAV_GROUPS = [
         label: 'Academics',
         items: [
             { icon: GraduationCap, label: 'Classes & Students', path: '/classes', permission: 'canManageClasses' },
-            { icon: FileCheck, label: 'Exam Papers Hub', path: '/paper-generator', permission: 'canManagePaperGenerator' },
-            { icon: CalendarDays, label: 'Date Sheets', path: '/date-sheet', permission: 'canManageExams', isNew: true },
-            { icon: Award, label: 'Exams & Results', path: '/exams', permission: 'canManageExams' },
+            { icon: FileCheck, label: 'Exam Papers Hub', path: '/paper-generator', permission: 'canManagePaperGenerator', module: 'paperGenerator' },
+            { icon: CalendarDays, label: 'Date Sheets', path: '/date-sheet', permission: 'canManageExams', module: 'exams', isNew: true },
+            { icon: Award, label: 'Exams & Results', path: '/exams', permission: 'canManageExams', module: 'exams' },
             { icon: TrendingUp, label: 'Promotions', path: '/promotions', permission: 'canManagePromotions' },
-            { icon: DoorOpen, label: 'School Leaving (SLC)', path: '/school-leaving', permission: 'canManageSLC' },
-            { icon: QrCode, label: 'Student ID Cards', path: '/id-cards', permission: 'canManageClasses', isNew: true }
+            { icon: DoorOpen, label: 'School Leaving (SLC)', path: '/school-leaving', permission: 'canManageSLC', module: 'slc' },
+            { icon: QrCode, label: 'Student ID Cards', path: '/id-cards', permission: 'canManageClasses', module: 'gatekeeperQr', isNew: true }
         ]
     },
     {
         id: 'finance_store',
         label: 'Finance & Logistics',
         items: [
-            { icon: Wallet, label: 'Fee Collections', path: '/collections', permission: 'canManageCollections' },
-            { icon: ShoppingBag, label: 'Store & Inventory', path: '/store', permission: 'canManageStore' },
+            { icon: Wallet, label: 'Fee Collections', path: '/collections', permission: 'canManageCollections', module: 'feeCollections' },
+            { icon: ShoppingBag, label: 'Store & Inventory', path: '/store', permission: 'canManageStore', module: 'store' },
             { icon: Bus, label: 'Transport & Fleet', path: '/transport', permission: 'canManageTransport', module: 'transport' }
         ]
     },
@@ -50,8 +50,8 @@ const NAV_GROUPS = [
         items: [
             { icon: Users, label: 'Teachers', path: '/teachers', permission: 'canManageTeachers' },
             { icon: UserCheck, label: 'Parents Directory', path: '/parents', permission: 'canManageParents' },
-            { icon: UserCog, label: 'User Admin', path: '/users', permission: 'canManageUsers' },
-            { icon: FileCheck, label: 'HR Documents', path: '/hr-documents', permission: 'canManageHRDocs', isNew: true }
+            { icon: UserCog, label: 'User Admin', path: '/users', permission: 'canManageUsers', module: 'subAdmins' },
+            { icon: FileCheck, label: 'HR Documents', path: '/hr-documents', permission: 'canManageHRDocs', module: 'hrDocs', isNew: true }
         ]
     },
     {
@@ -59,7 +59,8 @@ const NAV_GROUPS = [
         label: 'Campus & Admin',
         items: [
             { icon: Tv, label: 'Live Surveillance', path: '/surveillance', permission: 'canManageSurveillance', module: 'surveillance' },
-            { icon: Mail, label: 'Inbox', path: '/inbox', permission: 'canManageInbox' },
+            { icon: Mail, label: 'Inbox', path: '/inbox', permission: 'canManageInbox', module: 'inbox' },
+            { icon: PlayCircle, label: 'Video Tutorials', path: '/tutorials', isNew: true },
             { icon: SettingsIcon, label: 'Settings', path: '/settings', permission: 'canManageSettings' }
         ]
     }
@@ -238,7 +239,7 @@ const Sidebar = () => {
 
                 {NAV_GROUPS.map((group) => {
                     const accessibleItems = group.items.filter(item => {
-                        if (isPrincipal) return true;
+                        if (isPrincipal || !item.permission) return true;
                         return hasAccess(item.permission);
                     });
 
